@@ -1,6 +1,6 @@
 ---
 name: nhis-sas-codegen
-description: 국민건강보험공단(NHIS) 제공 SAS 테이블의 전처리·추출 코드를 작성하거나 수정하고, NHIS 코드북에서 표·변수·값코드·연도별 명세를 조회할 때 사용한다. 연구설계, HIRA, 원주 현지 SAS–Tibero 추출, R 분석은 claim-research에서 다룬다.
+description: 국민건강보험공단(NHIS) 제공 SAS 테이블의 전처리·추출 코드를 작성·수정·검토하고, NHIS 코드북에서 표·변수·값코드·연도별 명세를 조회할 때 사용한다. 연구설계, HIRA, 원주 현지 SAS–Tibero 추출, R 분석은 claim-research에서 다룬다.
 ---
 
 # NHIS 제공자료 SAS 코드 생성
@@ -20,9 +20,24 @@ python -X utf8 scripts/lookup.py FORM_CD --values --code 02
 
 원본 파일·시트·셀과 적용 연도, 문서에 기재된 형식·길이를 함께 제시한다. 같은 설명의 변수가 여러 개면 각 시트 구간과 연도를 보존한다. 값코드는 앞자리 0 및 적용 조건과 함께 문자열로 읽는다. [출처 목록](assets/nhis_catalog_manifest_20261111.json)에서 판본을 확인한다. 코드북 레코드는 신청·제공된 열의 증명이 아니다. 빈 연도·표·형식이나 DB 선언형만으로 SAS의 TYPE/LENGTH/FORMAT을 추정하지 않는다.
 
+## 기존 SAS 코드 검토
+
+검토 요청에는 현재 실행 순서에 쓰는 파일을 기준으로, 같은 상세표를 여러 번 읽거나 저장하는 블록, 한 번만 호출되는 매크로, 같은 입력·조건·단위를 다시 확인하는 QC를 찾는다. 해당 줄과 후속 사용처를 읽어 대상·기간·행 단위·분모·재실행 결과가 같은 경우에 줄일 방법을 제시한다. 월별 반복 안의 매크로는 호출문 한 줄이 여러 번 실행될 수 있다.
+
+여러 파일에 걸친 매크로나 영구표는 [참조 조회 도구](scripts/review_refs.py)에 연구 폴더, 매크로명 또는 표명, 확인할 실행본 경로를 넘긴다. 다음은 스킬 폴더에서 실행하는 예다. 입력 파일은 해당 연구의 실제 SAS 또는 SAS 실행용 TXT로 바꾼다. 도구에는 Python 표준 라이브러리만 필요하다. Windows에서 `python`이 스토어 별칭이면 설치된 `%LOCALAPPDATA%\Programs\nhis-code-review-graph\Scripts\python.exe`를 사용할 수 있다.
+
+```text
+python -X utf8 scripts/review_refs.py "연구폴더" "%first_dx" 01_extract.txt 02_cohort.sas
+python -X utf8 scripts/review_refs.py "연구폴더" out.dx_ready 01_extract.txt 02_cohort.sas
+```
+
+도구는 연구 폴더의 기존 `.code-review-graph/graph.db`를 읽기 전용으로 조회한다. 파일 경로와 원문 바이트의 SHA-256이 색인과 일치하면 정의·호출 및 테이블의 직접 입력과 사용처를 표시한다. `IMPORTS_FROM A -> B`는 A를 만들 때 B를 읽었다는 뜻이고, `REFERENCES`는 소스에서 확인할 참조 관계다. 그래프가 놓친 리터럴 참조와 미색인·변경 파일은 현재 원문에서 찾아 `source` 후보로 표시한다. 공식 기본판만 설치한 환경에서도 같은 명령을 사용한다.
+
+호출 횟수나 사용처를 판단할 때는 표시된 줄, 활성 `%include` 파일, `&ym` 같은 동적 이름과 루프의 실제 범위를 확인한다. 한 단계 표명은 실제 기본 라이브러리와 대조한다. 검색 결과가 0건이어도 동적 참조가 남을 수 있고, 주석이나 문자열도 원문 후보에 포함된다. 입력표가 같아도 필터·연결 키·후속 용도가 다를 수 있으므로 중복 처리 여부는 두 블록을 읽고 결정한다.
+
 ## 코드 작성 전 처리 순서 결정
 
-NHIS SAS 코드를 작성하거나 수정할 때는 Ponytail lite(`$ponytail:ponytail`의 `lite` 수준)를 적용한다.
+NHIS SAS 코드를 작성·수정·검토할 때는 Ponytail lite(`$ponytail:ponytail`의 `lite` 수준)를 적용한다.
 
 코드를 쓰기 전에 입력 한 행의 의미와 최종 출력 단위를 확인한다. 큰 상세표를 작은 기준표에 연결하는 집계라면, 분모·중복·빈 칸의 의미를 보존하면서 먼저 집계할 수 있는지 검토한다. 후속 처리가 요구하지 않는 정렬·전체 사본·반복 조회는 생략한다. 사건일처럼 이후 분석이 다시 읽는 상세정보는 필요한 단위로 보존한다.
 
