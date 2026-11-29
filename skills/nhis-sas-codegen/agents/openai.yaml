@@ -1,0 +1,4 @@
+interface:
+  display_name: "NHIS SAS 코드 생성"
+  short_description: "NHIS 제공자료 변수·값코드 조회와 간결한 목적별 SAS 전처리"
+  default_prompt: "$nhis-sas-codegen으로 기존 목적표를 검토하고 필요한 NHIS SAS 전처리 코드를 작성해줘."
